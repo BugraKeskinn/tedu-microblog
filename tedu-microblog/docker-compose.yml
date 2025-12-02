@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: tedu
+      POSTGRES_PASSWORD: tedu
+      POSTGRES_DB: microblog
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    depends_on:
+      - zookeeper
+    ports:
+      # hosttan bağlanmak için
+      - "9092:9092"
+      # docker içi servislerin bağlanması için
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,PLAINTEXT_INTERNAL://0.0.0.0:29092"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:29092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT_INTERNAL"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  api:
+    build: ./api
+    depends_on:
+      - kafka
+    ports:
+      - "3000:3000"
+    environment:
+      KAFKA_BROKERS: "kafka:29092"
+
+  worker:
+    build: ./worker
+    depends_on:
+      - kafka
+      - postgres
+    environment:
+      KAFKA_BROKERS: "kafka:29092"
+      PGHOST: "postgres"
+      PGPORT: "5432"
+      PGUSER: "tedu"
+      PGPASSWORD: "tedu"
+      PGDATABASE: "microblog"
+
+volumes:
+  pgdata:
